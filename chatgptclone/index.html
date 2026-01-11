@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ChatGPT Clone</title>
+<style>
+  body{font-family:sans-serif;background:#f5f5f5;margin:0;display:flex;flex-direction:column;height:100vh}
+  #chat{flex:1;overflow:auto;padding:10px}
+  .msg{margin:5px 0;padding:10px;border-radius:10px;max-width:75%;white-space:pre-wrap}
+  .user{align-self:flex-end;background:#0078d4;color:#fff}
+  .bot{align-self:flex-start;background:#e0e0e0}
+  #bar{display:flex;padding:10px}
+  input{flex:1;padding:10px;font-size:16px}
+  button{padding:10px}
+</style>
+</head>
+<body>
+  <div id="chat"></div>
+  <div id="bar">
+    <input id="in" placeholder="Type a message..." autocomplete="off">
+    <button onclick="send()">Send</button>
+  </div>
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("in");
+let history = [{role:"system", content:"You are a helpful assistant."}];
+
+function append(msg, cls){
+  const div = document.createElement("div");
+  div.className = `msg ${cls}`;
+  div.textContent = msg;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+async function send(){
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+
+  history.push({role:"user", content:text});
+  append(text, "user");
+
+  const botDiv = append("", "bot");
+
+  const res = await fetch("/chat", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({messages: history})
+  });
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+
+  let fullReply = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = decoder.decode(value);
+    fullReply += chunk;
+    botDiv.textContent = fullReply;
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  history.push({role:"assistant", content:fullReply});
+}
+
+input.addEventListener("keydown", e => { if(e.key==="Enter") send(); });
+</script>
+</body>
+</html>
